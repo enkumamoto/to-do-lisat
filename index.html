@@ -1,10 +1,13 @@
 <!DOCTYPE html>
 <html lang="pt-br">
   <head>
+    <!-- Metadados básicos do documento -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lista de Tarefas</title>
+    <!-- Início da seção de estilos (CSS) -->
     <style>
+      /* Estilos gerais para o corpo da página */
       body {
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
           sans-serif;
@@ -15,6 +18,7 @@
         display: flex;
         justify-content: center;
       }
+      /* Container principal que envolve todo o conteúdo */
       .container {
         width: 100%;
         max-width: 600px;
@@ -23,16 +27,19 @@
         border-radius: 8px;
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
       }
+      /* Título principal da página */
       h1 {
         color: #2c3e50;
         text-align: center;
       }
+      /* Estilo do formulário de adição de tarefas */
       form {
         display: flex;
         flex-direction: column;
         gap: 10px;
         margin-bottom: 20px;
       }
+      /* Estilo para os campos de texto e área de texto */
       input[type="text"],
       textarea {
         padding: 10px;
@@ -40,6 +47,7 @@
         border-radius: 4px;
         font-size: 16px;
       }
+      /* Estilo geral para botões */
       button {
         padding: 10px 15px;
         border: none;
@@ -48,6 +56,7 @@
         font-size: 16px;
         font-weight: bold;
       }
+      /* Estilo específico para o botão de adicionar */
       .btn-add {
         background-color: #27ae60;
         color: white;
@@ -55,6 +64,7 @@
       .btn-add:hover {
         background-color: #229954;
       }
+      /* Estilo específico para o botão de deletar */
       .btn-delete {
         background-color: #e74c3c;
         color: white;
@@ -64,10 +74,12 @@
       .btn-delete:hover {
         background-color: #c0392b;
       }
+      /* Estilo da lista de tarefas */
       ul {
         list-style-type: none;
         padding: 0;
       }
+      /* Estilo de cada item (tarefa) na lista */
       li {
         background-color: #ecf0f1;
         padding: 15px;
@@ -77,10 +89,12 @@
         justify-content: space-between;
         align-items: center;
       }
+      /* Classe aplicada a uma tarefa quando ela está concluída */
       li.concluida {
         text-decoration: line-through;
         opacity: 0.6;
       }
+      /* Container para as informações da tarefa (título e descrição) */
       .tarefa-info {
         flex-grow: 1;
       }
@@ -92,16 +106,19 @@
         font-size: 14px;
         color: #7f8c8d;
       }
+      /* Container para as ações da tarefa (checkbox e botão de excluir) */
       .tarefa-actions {
         display: flex;
         align-items: center;
         gap: 10px;
       }
+      /* Estilo para a mensagem de "carregando" */
       .loading {
         text-align: center;
         color: #7f8c8d;
         font-style: italic;
       }
+      /* Estilo para caixas de mensagem de erro */
       .error {
         background-color: #f8d7da;
         color: #721c24;
@@ -109,6 +126,7 @@
         border-radius: 4px;
         margin-bottom: 10px;
       }
+      /* Estilo para caixas de mensagem de sucesso */
       .success {
         background-color: #d4edda;
         color: #155724;
@@ -117,11 +135,14 @@
         margin-bottom: 10px;
       }
     </style>
+    <!-- Fim da seção de estilos -->
   </head>
   <body>
+    <!-- Container principal da aplicação -->
     <div class="container">
       <h1>Minha Lista de Tarefas</h1>
 
+      <!-- Formulário para adicionar uma nova tarefa -->
       <form id="form-tarefa">
         <input
           type="text"
@@ -133,29 +154,37 @@
         <button type="submit" class="btn-add">Adicionar Tarefa</button>
       </form>
 
+      <!-- Div onde as mensagens de sucesso ou erro serão exibidas -->
       <div id="mensagens"></div>
 
+      <!-- Lista não ordenada que irá conter as tarefas -->
       <ul id="lista-tarefas">
+        <!-- Estado inicial, mostrando que as tarefas estão sendo carregadas -->
         <li class="loading">Carregando tarefas...</li>
       </ul>
     </div>
 
+    <!-- Início do script JavaScript -->
     <script>
-      // Use caminho relativo para evitar problemas de CORS quando servido pelo FastAPI
+      // Define a URL base da API.
+      // Verifica se a página está rodando em um servidor de desenvolvimento local (localhost ou 127.0.0.1).
+      // Se sim, usa a URL completa. Se não (por exemplo, em produção), usa um caminho relativo.
       const apiUrl =
         window.location.hostname === "127.0.0.1" ||
         window.location.hostname === "localhost"
           ? "http://127.0.0.1:8000/api"
           : "/api";
 
+      // Seleciona os elementos do DOM que serão manipulados pelo script.
       const form = document.getElementById("form-tarefa");
       const listaTarefas = document.getElementById("lista-tarefas");
       const mensagensDiv = document.getElementById("mensagens");
 
-      // Objeto para armazenar as tarefas em cache
+      // Um cache local (array) para armazenar as tarefas.
+      // Isso é útil para evitar requisições GET desnecessárias, como na função `toggleConcluida`.
       let tarefasCache = [];
 
-      // Função para mostrar mensagens
+      // Função para exibir mensagens de feedback (sucesso ou erro) para o usuário.
       function mostrarMensagem(texto, tipo = "error") {
         const msg = document.createElement("div");
         msg.className = tipo;
@@ -168,12 +197,14 @@
         }, 5000);
       }
 
-      // Função para buscar e exibir as tarefas
+      // Função assíncrona para buscar as tarefas da API e renderizá-las na tela.
       async function getTarefas() {
         try {
+          // Mostra uma mensagem de "carregando" enquanto a requisição está em andamento.
           listaTarefas.innerHTML =
             '<li class="loading">Carregando tarefas...</li>';
 
+          // Faz a requisição GET para o endpoint que lista as tarefas.
           const response = await fetch(`${apiUrl}/tarefas`);
           if (!response.ok) {
             throw new Error(`Erro ${response.status}: ${response.statusText}`);
@@ -181,19 +212,22 @@
           const tarefas = await response.json();
 
           // Atualiza o cache
-          tarefasCache = tarefas;
+          tarefasCache = tarefas; // Armazena a lista de tarefas recebida no cache local.
 
+          // Se não houver tarefas, exibe uma mensagem apropriada.
           if (tarefas.length === 0) {
             listaTarefas.innerHTML =
               '<li class="loading">Nenhuma tarefa encontrada. Adicione uma nova tarefa!</li>';
             return;
           }
 
+          // Limpa a lista antes de adicionar os novos itens.
           listaTarefas.innerHTML = "";
 
+          // Itera sobre cada tarefa recebida e cria um elemento <li> para ela.
           tarefas.forEach((tarefa) => {
             const item = document.createElement("li");
-            item.dataset.id = tarefa.id;
+            item.dataset.id = tarefa.id; // Armazena o ID da tarefa no atributo 'data-id'.
             if (tarefa.concluida) {
               item.classList.add("concluida");
             }
@@ -201,12 +235,15 @@
             item.innerHTML = `
               <div class="tarefa-info">
                 <h3>${escapeHtml(tarefa.titulo)}</h3>
+                // A descrição é opcional, então usamos '|| ""' para evitar 'undefined'.
                 <p>${escapeHtml(tarefa.descricao || "")}</p>
               </div>
               <div class="tarefa-actions">
+                // Checkbox para marcar/desmarcar a tarefa como concluída.
                 <input type="checkbox" onchange="toggleConcluida(${
                   tarefa.id
                 }, this.checked)" ${tarefa.concluida ? "checked" : ""}>
+                // Botão para excluir a tarefa.
                 <button class="btn-delete" onclick="deleteTarefa(${
                   tarefa.id
                 })">Excluir</button>
@@ -215,6 +252,7 @@
             listaTarefas.appendChild(item);
           });
         } catch (error) {
+          // Em caso de erro na requisição, exibe uma mensagem de erro.
           console.error("Erro:", error);
           listaTarefas.innerHTML =
             '<li class="loading">Erro ao carregar tarefas. Verifique se o servidor está rodando.</li>';
@@ -222,16 +260,18 @@
         }
       }
 
-      // Função para escapar HTML (segurança)
+      // Função de segurança para escapar caracteres HTML.
+      // Isso previne ataques de Cross-Site Scripting (XSS) ao garantir que o texto
+      // inserido pelo usuário seja tratado como texto puro e não como código HTML.
       function escapeHtml(text) {
         const div = document.createElement("div");
         div.textContent = text;
         return div.innerHTML;
       }
 
-      // Função para criar uma nova tarefa
+      // Adiciona um "ouvinte" de evento para o envio do formulário.
       form.addEventListener("submit", async (e) => {
-        e.preventDefault();
+        e.preventDefault(); // Impede o comportamento padrão do formulário (recarregar a página).
         const titulo = document.getElementById("titulo").value.trim();
         const descricao = document.getElementById("descricao").value.trim();
 
@@ -240,6 +280,7 @@
           return;
         }
 
+        // Cria o objeto da nova tarefa com os dados do formulário.
         const novaTarefa = {
           titulo: titulo,
           descricao: descricao,
@@ -247,6 +288,7 @@
         };
 
         try {
+          // Envia a requisição POST para a API para criar a nova tarefa.
           const response = await fetch(`${apiUrl}/tarefas`, {
             method: "POST",
             headers: {
@@ -259,9 +301,9 @@
             throw new Error(`Erro ${response.status}: ${response.statusText}`);
           }
 
-          form.reset();
+          form.reset(); // Limpa os campos do formulário.
           mostrarMensagem("Tarefa criada com sucesso!", "success");
-          getTarefas();
+          getTarefas(); // Atualiza a lista de tarefas na tela.
         } catch (error) {
           console.error("Erro:", error);
           mostrarMensagem(`Erro ao criar tarefa: ${error.message}`);
@@ -269,8 +311,10 @@
       });
 
       // Função para deletar uma tarefa
+      // Esta função é chamada pelo atributo 'onclick' do botão de excluir.
       async function deleteTarefa(id) {
         if (!confirm("Tem certeza que deseja excluir esta tarefa?")) {
+          // Pede confirmação ao usuário.
           return;
         }
 
@@ -284,7 +328,7 @@
           }
 
           mostrarMensagem("Tarefa deletada com sucesso!", "success");
-          getTarefas();
+          getTarefas(); // Atualiza a lista.
         } catch (error) {
           console.error("Erro:", error);
           mostrarMensagem(`Erro ao deletar tarefa: ${error.message}`);
@@ -292,15 +336,18 @@
       }
 
       // Função para marcar/desmarcar como concluída (CORRIGIDA)
+      // Chamada pelo atributo 'onchange' do checkbox.
       async function toggleConcluida(id, concluida) {
         try {
-          // Busca a tarefa no cache em vez de fazer uma requisição GET
+          // Otimização: Busca a tarefa no cache local para obter o título e a descrição,
+          // evitando uma requisição GET extra para a API.
           const tarefaAtual = tarefasCache.find((t) => t.id === id);
 
           if (!tarefaAtual) {
             throw new Error("Tarefa não encontrada no cache");
           }
 
+          // Cria o objeto da tarefa atualizada para enviar na requisição PUT.
           const tarefaAtualizada = {
             titulo: tarefaAtual.titulo,
             descricao: tarefaAtual.descricao,
@@ -308,6 +355,7 @@
           };
 
           const response = await fetch(`${apiUrl}/tarefas/${id}`, {
+            // Usa o método PUT para atualizar o recurso existente.
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
@@ -323,16 +371,18 @@
             `Tarefa ${concluida ? "concluída" : "reaberta"} com sucesso!`,
             "success"
           );
-          getTarefas(); // Atualiza a lista e o cache
+          getTarefas(); // Atualiza a lista inteira para refletir a mudança visual e atualizar o cache.
         } catch (error) {
           console.error("Erro:", error);
           mostrarMensagem(`Erro ao atualizar tarefa: ${error.message}`);
-          // Reverte a lista para o estado anterior
+          // Em caso de erro, recarrega a lista para garantir que a interface
+          // não fique em um estado inconsistente (ex: checkbox marcado mas tarefa não salva).
           getTarefas();
         }
       }
 
-      // Carrega as tarefas quando a página é carregada
+      // Evento que é disparado quando o HTML da página foi completamente carregado.
+      // Isso garante que o script só tente buscar as tarefas quando a página estiver pronta.
       document.addEventListener("DOMContentLoaded", getTarefas);
     </script>
   </body>
