@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lista de Tarefas</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+        background-color: #f4f7f6;
+        color: #333;
+        margin: 0;
+        padding: 20px;
+        display: flex;
+        justify-content: center;
+      }
+      .container {
+        width: 100%;
+        max-width: 600px;
+        background-color: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+      h1 {
+        color: #2c3e50;
+        text-align: center;
+      }
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+      input[type="text"],
+      textarea {
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 16px;
+      }
+      button {
+        padding: 10px 15px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 16px;
+        font-weight: bold;
+      }
+      .btn-add {
+        background-color: #27ae60;
+        color: white;
+      }
+      .btn-add:hover {
+        background-color: #229954;
+      }
+      .btn-delete {
+        background-color: #e74c3c;
+        color: white;
+        font-size: 12px;
+        padding: 5px 8px;
+      }
+      .btn-delete:hover {
+        background-color: #c0392b;
+      }
+      ul {
+        list-style-type: none;
+        padding: 0;
+      }
+      li {
+        background-color: #ecf0f1;
+        padding: 15px;
+        margin-bottom: 10px;
+        border-radius: 4px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      li.concluida {
+        text-decoration: line-through;
+        opacity: 0.6;
+      }
+      .tarefa-info {
+        flex-grow: 1;
+      }
+      .tarefa-info h3 {
+        margin: 0 0 5px 0;
+      }
+      .tarefa-info p {
+        margin: 0;
+        font-size: 14px;
+        color: #7f8c8d;
+      }
+      .tarefa-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .loading {
+        text-align: center;
+        color: #7f8c8d;
+        font-style: italic;
+      }
+      .error {
+        background-color: #f8d7da;
+        color: #721c24;
+        padding: 10px;
+        border-radius: 4px;
+        margin-bottom: 10px;
+      }
+      .success {
+        background-color: #d4edda;
+        color: #155724;
+        padding: 10px;
+        border-radius: 4px;
+        margin-bottom: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Minha Lista de Tarefas</h1>
+
+      <form id="form-tarefa">
+        <input
+          type="text"
+          id="titulo"
+          placeholder="Título da tarefa"
+          required
+        />
+        <textarea id="descricao" placeholder="Descrição (opcional)"></textarea>
+        <button type="submit" class="btn-add">Adicionar Tarefa</button>
+      </form>
+
+      <div id="mensagens"></div>
+
+      <ul id="lista-tarefas">
+        <li class="loading">Carregando tarefas...</li>
+      </ul>
+    </div>
+
+    <script>
+      // Use caminho relativo para evitar problemas de CORS quando servido pelo FastAPI
+      const apiUrl =
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname === "localhost"
+          ? "http://127.0.0.1:8000/api"
+          : "/api";
+
+      const form = document.getElementById("form-tarefa");
+      const listaTarefas = document.getElementById("lista-tarefas");
+      const mensagensDiv = document.getElementById("mensagens");
+
+      // Objeto para armazenar as tarefas em cache
+      let tarefasCache = [];
+
+      // Função para mostrar mensagens
+      function mostrarMensagem(texto, tipo = "error") {
+        const msg = document.createElement("div");
+        msg.className = tipo;
+        msg.textContent = texto;
+        mensagensDiv.appendChild(msg);
+
+        // Remove a mensagem após 5 segundos
+        setTimeout(() => {
+          msg.remove();
+        }, 5000);
+      }
+
+      // Função para buscar e exibir as tarefas
+      async function getTarefas() {
+        try {
+          listaTarefas.innerHTML =
+            '<li class="loading">Carregando tarefas...</li>';
+
+          const response = await fetch(`${apiUrl}/tarefas`);
+          if (!response.ok) {
+            throw new Error(`Erro ${response.status}: ${response.statusText}`);
+          }
+          const tarefas = await response.json();
+
+          // Atualiza o cache
+          tarefasCache = tarefas;
+
+          if (tarefas.length === 0) {
+            listaTarefas.innerHTML =
+              '<li class="loading">Nenhuma tarefa encontrada. Adicione uma nova tarefa!</li>';
+            return;
+          }
+
+          listaTarefas.innerHTML = "";
+
+          tarefas.forEach((tarefa) => {
+            const item = document.createElement("li");
+            item.dataset.id = tarefa.id;
+            if (tarefa.concluida) {
+              item.classList.add("concluida");
+            }
+
+            item.innerHTML = `
+              <div class="tarefa-info">
+                <h3>${escapeHtml(tarefa.titulo)}</h3>
+                <p>${escapeHtml(tarefa.descricao || "")}</p>
+              </div>
+              <div class="tarefa-actions">
+                <input type="checkbox" onchange="toggleConcluida(${
+                  tarefa.id
+                }, this.checked)" ${tarefa.concluida ? "checked" : ""}>
+                <button class="btn-delete" onclick="deleteTarefa(${
+                  tarefa.id
+                })">Excluir</button>
+              </div>
+            `;
+            listaTarefas.appendChild(item);
+          });
+        } catch (error) {
+          console.error("Erro:", error);
+          listaTarefas.innerHTML =
+            '<li class="loading">Erro ao carregar tarefas. Verifique se o servidor está rodando.</li>';
+          mostrarMensagem(`Erro: ${error.message}`);
+        }
+      }
+
+      // Função para escapar HTML (segurança)
+      function escapeHtml(text) {
+        const div = document.createElement("div");
+        div.textContent = text;
+        return div.innerHTML;
+      }
+
+      // Função para criar uma nova tarefa
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const titulo = document.getElementById("titulo").value.trim();
+        const descricao = document.getElementById("descricao").value.trim();
+
+        if (!titulo) {
+          mostrarMensagem("Por favor, insira um título para a tarefa.");
+          return;
+        }
+
+        const novaTarefa = {
+          titulo: titulo,
+          descricao: descricao,
+          concluida: false,
+        };
+
+        try {
+          const response = await fetch(`${apiUrl}/tarefas`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(novaTarefa),
+          });
+
+          if (!response.ok) {
+            throw new Error(`Erro ${response.status}: ${response.statusText}`);
+          }
+
+          form.reset();
+          mostrarMensagem("Tarefa criada com sucesso!", "success");
+          getTarefas();
+        } catch (error) {
+          console.error("Erro:", error);
+          mostrarMensagem(`Erro ao criar tarefa: ${error.message}`);
+        }
+      });
+
+      // Função para deletar uma tarefa
+      async function deleteTarefa(id) {
+        if (!confirm("Tem certeza que deseja excluir esta tarefa?")) {
+          return;
+        }
+
+        try {
+          const response = await fetch(`${apiUrl}/tarefas/${id}`, {
+            method: "DELETE",
+          });
+
+          if (!response.ok) {
+            throw new Error(`Erro ${response.status}: ${response.statusText}`);
+          }
+
+          mostrarMensagem("Tarefa deletada com sucesso!", "success");
+          getTarefas();
+        } catch (error) {
+          console.error("Erro:", error);
+          mostrarMensagem(`Erro ao deletar tarefa: ${error.message}`);
+        }
+      }
+
+      // Função para marcar/desmarcar como concluída (CORRIGIDA)
+      async function toggleConcluida(id, concluida) {
+        try {
+          // Busca a tarefa no cache em vez de fazer uma requisição GET
+          const tarefaAtual = tarefasCache.find((t) => t.id === id);
+
+          if (!tarefaAtual) {
+            throw new Error("Tarefa não encontrada no cache");
+          }
+
+          const tarefaAtualizada = {
+            titulo: tarefaAtual.titulo,
+            descricao: tarefaAtual.descricao,
+            concluida: concluida,
+          };
+
+          const response = await fetch(`${apiUrl}/tarefas/${id}`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(tarefaAtualizada),
+          });
+
+          if (!response.ok) {
+            throw new Error(`Erro ${response.status}: ${response.statusText}`);
+          }
+
+          mostrarMensagem(
+            `Tarefa ${concluida ? "concluída" : "reaberta"} com sucesso!`,
+            "success"
+          );
+          getTarefas(); // Atualiza a lista e o cache
+        } catch (error) {
+          console.error("Erro:", error);
+          mostrarMensagem(`Erro ao atualizar tarefa: ${error.message}`);
+          // Reverte a lista para o estado anterior
+          getTarefas();
+        }
+      }
+
+      // Carrega as tarefas quando a página é carregada
+      document.addEventListener("DOMContentLoaded", getTarefas);
+    </script>
+  </body>
+</html>

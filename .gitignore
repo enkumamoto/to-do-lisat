@@ -1,0 +1,67 @@
+# Ambientes Virtuais
+# Ignora o diretório do ambiente virtual do seu projeto
+/myenv
+.venv
+venv
+ENV
+env
+
+# Arquivos de cache e compilados do Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Arquivos de distribuição / pacotes
+build/
+dist/
+*.egg-info/
+
+# Logs de instalação
+pip-log.txt
+
+# Relatórios de testes e cobertura
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+
+# Arquivos de configuração de IDEs e editores
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Arquivos de sistema operacional
+.DS_Store
+Thumbs.db
+
+# Arquivos de ambiente
+# Nunca versione arquivos com senhas ou chaves de API
+.env
+.env.*
+! .env.example
+
+# Arquivos de log
+*.log
+
+# Bancos de dados locais (se aplicável)
+*.sqlite3
+*.db
+
+# MyPy
+.mypy_cache/
+
+# PyInstaller
+*.spec
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Cython
+*.so
+*.pyd
+
+# Outros
+celerybeat-schedule
+celerybeat.pid
